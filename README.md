@@ -1,108 +1,140 @@
-# 🧠 DocFusion
+# DocFusion
 
-This project is an end-to-end platform that helps researchers quickly analyze and extract key insights from academic papers using semantic search, vector databases, LLM-powered summarization, and LaTeX PDF generation.
+**Turn a stack of research papers into one structured survey paper.**
 
-## 🔍 What It Does
+Upload your PDFs, type a topic, and DocFusion finds the relevant passages across all of them, writes each section with an LLM, and hands back a two-column, arXiv-style PDF.
 
-- 📥 Upload PDFs of research papers via a user-friendly Streamlit interface.
+![DocFusion after generating a summary paper](images/image3.png)
 
-- 🧠 Parse and embed the content using Llama Cloud API, Sentence Transformers, and convert to Markdown + JSON.
+## What it does
 
-- 📚 Store embeddings in Milvus, a scalable vector database.
+- **Reads many PDFs at once.** LlamaParse converts each paper to Markdown, and PyMuPDF pulls out the figures with the text around them.
+- **Keeps the paper's structure.** Titles, sections, sub-headings and body text are embedded separately, so a search can match a heading or the content under it.
+- **Searches by meaning.** Embeddings are stored in Milvus and compared by similarity, not by keyword.
+- **Writes section by section.** Abstract, Introduction, Related Work, Methodology, a section on your topic, Results, Conclusion and References are generated in parallel.
+- **Picks a figure.** The best-matching figure from your papers is added, with a generated caption.
+- **Exports a PDF.** The result is converted to LaTeX and compiled, ready to download.
 
-- 🔎 Perform Semantic Search based on user queries (content, abstract, images, etc.).
+## How it works
 
-- 🧾 Generate Section-wise Summaries (Abstract, Introduction, Methodology, Results, Conclusion, References, and even Figure Captions).
+![Workflow: PDFs are parsed, embedded and stored in Milvus, then searched, summarized and exported](images/Project_Workflow.png)
 
-- 📄 Output a LaTeX-based PDF — beautifully structured, citation-ready, and exportable.
+**1. Adding papers**
 
-## 🛠️ Technologies Used
+1. LlamaParse turns the PDF into Markdown, and PyMuPDF extracts the images.
+2. The Markdown is split into a heading → sub-heading → content tree and saved as JSON.
+3. Each node gets four 1024-dimension embeddings (main title, section title, sub-heading, content) from an E5-large-v2 model that runs locally.
+4. Everything goes into Milvus, with one collection per paper and HNSW indexes using inner product.
 
+**2. Generating a paper**
 
-| Tool/Library               | Purpose                        |
-|-------------------------|------------------------------------------|
-| Streamlit              | Web UI for uploading, searching |
-| LlamaParse (Llama Cloud) | PDF parsing and Markdown generation                        |
-| Pymilvus                    | 	Vector database storage/search                         |
-| Sentence Transformers        | Embedding generation for search                          |
-| Gemini API                | Summarization & captioning via LLMs                        |
-| LaTeX (arxiv cls)                    | Academic formatting for output PDF          |
+1. Your topic is matched against sub-headings and content in every stored paper.
+2. A second set of searches collects the standard sections, such as abstracts, methods and results.
+3. Gemini 2.5 Flash writes all the sections at the same time.
+4. The Markdown is converted to LaTeX and compiled with `pdflatex`.
 
-## 📦 Features
+## Tech stack
 
-- 📂 Multi-PDF upload & processing.
+| Part | Tool |
+| --- | --- |
+| Web app | Streamlit |
+| PDF parsing | LlamaParse, PyMuPDF |
+| Embeddings | Sentence Transformers (`embaas/sentence-transformers-e5-large-v2`) |
+| Vector database | Milvus (Docker, with etcd and MinIO) |
+| Writing | Google Gemini 2.5 Flash |
+| PDF export | LaTeX with `arxiv.sty` |
 
-- 📄 Markdown and JSON generation with structural hierarchy.
+## Getting started
 
-- 🖼️ Intelligent image extraction with auto-captioning.
+### You need
 
-- 🧠 Section-specific summarization (Abstract, Intro, Methods, etc.).
+- Python 3.11
+- Docker, to run Milvus
+- LaTeX with `pdflatex` (on macOS: `brew install --cask basictex`)
+- A [LlamaCloud](https://cloud.llamaindex.ai) API key, for parsing
+- A [Gemini](https://aistudio.google.com/app/apikey) API key, for writing
 
-- 🧾 Formatted references in IEEE style.
+### 1. Get the code
 
-- 🧑‍🔬 Literature review generation via citation understanding.
-
-- 📊 Final output in a two-column LaTeX-formatted PDF (like IEEE/Arxiv style).
-
-## 🚀 How It Works
-
-1. 🔧 Upload and Process PDFs
-   - PDFs are parsed and converted to Markdown + JSON.
-   - Headings, subheadings, content, and images are extracted and embedded.
-
-2. 💾 Store to Milvus
-   - Data is vectorized and stored by topic/section-wise embeddings using Pymilvus.
-
-3. 🔍 Semantic Search
-   - Enter a query (e.g., "Convolution") to fetch top-matching excerpts.
-   - Gemini API processes and summarizes the content per section.
-
-4. 🧾 Generate PDF
-   - Markdown output is converted to LaTeX using ToLatex.py.
-   - A polished PDF is compiled with structure, images, and references.
-  
-## 📁 Project Structure
-```
-.ResearchPaperSummarizer
-├── data/
-│   └── (Contents of the data directory - e.g., sample_data.csv)
-├── extracted/
-│   └── (Contents of the extracted directory)
-├── images/
-│   └── (Contents of the images directory - e.g., logo.png)
-├── latex-output/
-│   └── (Generated LaTeX files)
-├── output_directory/
-│   └── (Output files from scripts)
-├── README.md          (This file - provides an overview of the repository)
-├── ToLatex.py         (Python script to convert to LaTeX)
-├── app.py             (Main application file)
-├── arxiv.sty          (LaTeX style file for arXiv)
-├── automation.py      (Script for automated tasks)
-├── lln_prompt.py      (Script related to large language model prompts)
-├── paper.md           (Markdown source for the research paper)
-├── parser.py          (Script for parsing data)
-├── requirements.txt   (List of Python dependencies)
-├── retrieval.py       (Script for information retrieval)
-└── usegemini.py       (Script utilizing the Gemini model)
+```bash
+git clone https://github.com/wrath-02/DocFusion.git
+cd DocFusion
+python3.11 -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
 ```
 
-## 🧪 Example Use Case
+### 2. Install the packages
 
-- Upload 3 papers on CNN architectures.
-- Type: Convolution techniques.
-- Click Summarize.
-- A PDF is generated with:
-  - 💡 Custom Abstract
-  - 📖 Introduction & Methodology
-  - 🔍 Query-specific insights
-  - 📊 Results & Discussion
-  - 📎 Formatted references
+```bash
+pip install streamlit==1.42.2 pymilvus==2.5.3 llama-parse==0.5.18 \
+  sentence-transformers==3.3.1 transformers==4.47.1 PyMuPDF==1.25.3 \
+  google-generativeai==0.8.4 python-dotenv==1.0.1 nest-asyncio==1.6.0 \
+  "setuptools<81" "marshmallow<4"
+```
+
+> `requirements.txt` is a full export of the original development environment. It pins a `fitz` version that is no longer on PyPI, so use the command above instead.
+
+### 3. Add your keys
+
+Create a file named `.env` in the project folder:
+
+```env
+LLAMA_CLOUD_API_KEY=your-llamacloud-key
+GEMINI_API_KEY=your-gemini-key
+```
+
+### 4. Start it
+
+```bash
+docker compose up -d
+streamlit run app.py
+```
+
+Open http://localhost:8501. The badge at the top shows whether Milvus is connected. The embedding model is downloaded the first time you process a paper.
+
+## Using it
+
+1. Drop in one or more PDFs, enter a name for the output folder, and click **Process PDFs**. There are sample CNN papers in `data/`.
+2. Enter a topic, such as `Convolutional Neural Networks`, and click **Generate Summary**.
+3. Click **Download Summary PDF**.
+
+You can delete stored papers from the sidebar.
+
+**From the command line**
+
+```bash
+python automation.py dump data/cnn1.pdf data/cnn2.pdf output
+python automation.py search "Convolutional Neural Networks"
+```
+
+The paper is saved to `latex-output/output.pdf`.
 
 ## Screenshots
 
-![Image 1](images/image1.png)
+| Home | Generating a summary |
+| --- | --- |
+| ![Home screen with upload and search panels](images/image1.png) | ![Live progress while a summary is generated](images/image2.png) |
 
-![Image 2](images/image2.png)
+## Project structure
 
-![Image 3](images/image3.png)
+```
+app.py              Streamlit web app
+automation.py       The pipeline and command line: dump and search
+parser.py           PDF to Markdown, JSON and images
+retrieval.py        Embeddings, Milvus storage and search
+llm_prompt.py       Prompts for each section
+usegemini.py        Gemini client (the one in use)
+usemistral.py       Mistral client (optional alternative)
+useclaude.py        Claude client (optional alternative)
+ToLatex.py          Markdown to LaTeX to PDF
+arxiv.sty           arXiv-style LaTeX template
+docker-compose.yml  Milvus, etcd and MinIO
+data/               Sample papers
+```
+
+## Good to know
+
+- **Check the output.** The papers are written by an LLM. Read the text and references against the original papers before you use them.
+- **Searches cover every stored paper.** Delete the collections you don't want included.
+- **Gemini's free tier is limited.** One paper takes about nine requests, so you can hit the quota. The app tells you when that happens.
+- **It's set up for local use.** Milvus and MinIO run with default settings, so don't expose them to the internet as they are.
